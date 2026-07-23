@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>KNIGHTS PRIME AI - POST BOOK</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{background:#000;color:#0f0;font-family:Arial;text-align:center;padding:10px}
+input,select,button{padding:12px;margin:6px;width:90%;max-width:400px;border:2px solid #0f0;background:#111;color:#0f0;border-radius:8px}
+button{background:#0f0;color:#000;font-weight:bold;cursor:pointer}
+.btn-group{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+.card{background:#111;border:1px solid #0f0;padding:8px;border-radius:10px;width:170px}
+.card img{width:100%;border-radius:6px}
+.card small{color:#aaa;font-size:11px}
+.hidden{display:none}
+#result img{max-width:90%;border-radius:10px;border:2px solid #0f0}
+</style>
+<script async crossorigin="anonymous" data-clerk-publishable-key="pk_test_ZmxlZXQtcGlrYS01NC5jbGVyay5hY2NvdW50cy5kZXYk" src="https://fleet-pika-54.clerk.accounts.dev/npm/@clerk/clerk-js@latest/dist/clerk.browser.js" type="text/javascript"></script>
+</head>
+<body>
+<h1>⚔️ KNIGHTS PRIME AI - POST BOOK ⚔️</h1>
+
+<div id="loginBox">
+  <h3>LOGIN TO GENERATE + POST</h3>
+  <div id="clerk-sign-in"></div>
+</div>
+
+<div id="app" class="hidden">
+  <p>Hi <span id="user"></span> <button onclick="logout()">LOGOUT</button></p>
+  
+  <h2>1. GENERATE</h2>
+  <input type="text" id="prompt" placeholder="Type: samurai, cat, castle...">
+  <select id="style">
+    <option>Watercolor</option>
+    <option>Oil Painting</option>
+    <option>Van Gogh Style</option>
+    <option>Impressionism</option>
+    <option>Anime</option>
+    <option>Cyberpunk</option>
+    <option>Realistic</option>
+    <option>3D Render</option>
+  </select>
+  <br>
+  <button onclick="generate()">GENERATE</button>
+  
+  <div id="result"></div>
+  
+  <div class="btn-group hidden" id="actionBtns">
+    <button onclick="download()">DOWNLOAD</button>
+    <button onclick="postToBook()">POST TO BOOK</button>
+  </div>
+
+  <h2>2. POST BOOK - GLOBAL GALLERY</h2>
+  <div id="gallery"></div>
+</div>
+
+<script>
+let lastImg = "";
+let lastPrompt = "";
+let gallery = JSON.parse(localStorage.getItem('knight_postbook')) || [];
+
+// 1. INIT CLERK
+window.addEventListener('load', async function () {
+  await Clerk.load()
+  if (Clerk.user) {
+    showApp()
+  } else {
+    Clerk.mountSignIn(document.getElementById('clerk-sign-in'))
+  }
+})
+
+function showApp(){
+  loginBox.classList.add('hidden'); 
+  app.classList.remove('hidden');
+  user.innerText=Clerk.user.primaryEmailAddress.emailAddress;
+  loadGallery();
+}
+
+function logout(){
+  Clerk.signOut()
+  location.reload();
+}
+
+// 2. GENERATE - FREE POLLINATIONS API
+async function generate(){
+  if(prompt.value==""){alert("Type something");return}
+  lastPrompt = prompt.value;
+  result.innerHTML="Generating...⚔️";
+  actionBtns.classList.add('hidden');
+  
+  // POLLINATIONS URL - NO KEY NEEDED
+  const pollinationURL = `https://image.pollinations.ai/prompt/${encodeURIComponent(lastPrompt + ", " + style.value + " style, 4k, detailed, high quality")}?seed=${Math.random()}&width=512&height=512`;
+  
+  lastImg = pollinationURL;
+  result.innerHTML=`<img id="genImg" src="${lastImg}">`;
+  actionBtns.classList.remove('hidden');
+}
+
+// 3. DOWNLOAD BUTTON
+function download(){
+  if(!lastImg){alert("Generate first");return}
+  const a = document.createElement('a');
+  a.href = lastImg;
+  a.download = `knights-prime-${Date.now()}.png`;
+  a.click();
+}
+
+// 4. POST TO POST BOOK
+function postToBook(){
+  if(!lastImg){alert("Generate first");return}
+  const newPost = { 
+    prompt: lastPrompt, 
+    style: style.value,
+    image_url: lastImg, 
+    user: Clerk.user.primaryEmailAddress.emailAddress,
+    time: Date.now() 
+  }
+  gallery.unshift(newPost);
+  if(gallery.length > 50) gallery = gallery.slice(0,50)
+  localStorage.setItem('knight_postbook', JSON.stringify(gallery))
+  loadGallery();
+  alert("Posted to Post Book!")
+}
+
+function loadGallery(){
+  if(gallery.length == 0){
+    galleryDiv.innerHTML = "<p>No posts yet. Be the first!</p>"
+    return
+  }
+  galleryDiv.innerHTML = gallery.map(item => 
+    `<div class="card">
+      <img src="${item.image_url}">
+      <p>${item.prompt}</p>
+      <small>${item.style} by ${item.user.split('@')[0]}</small><br>
+      <button onclick="window.open('${item.image_url}')">DOWNLOAD</button>
+    </div>`
+  ).join('')
+}
+</script>
+</body>
+</html>
